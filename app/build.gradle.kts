@@ -20,6 +20,12 @@ android {
     val localPropertiesFile = rootProject.file("app_local.properties")
     if (localPropertiesFile.exists()) {
         localPropertiesFile.inputStream().use { localProperties.load(it) }
+    } else {
+        logger.warn(
+            "app_local.properties not found at ${localPropertiesFile.path}. " +
+            "Copy app_local.properties.example to app_local.properties and fill in your own " +
+            "values, or the build will fail with a confusing error further down."
+        )
     }
 
     defaultConfig {
@@ -30,6 +36,10 @@ android {
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val googleMapsApiKey = localProperties.getProperty("GOOGLE_MAPS_API_KEY")
+            ?: error(
+                "GOOGLE_MAPS_API_KEY is missing from app_local.properties. " +
+                "Copy app_local.properties.example to app_local.properties and fill in your own key."
+            )
         manifestPlaceholders["googleMapsApiKey"] = googleMapsApiKey
         // The Places SDK needs the key at runtime (Places.initialize), unlike the Maps SDK
         // which only reads it from the manifest meta-data.
