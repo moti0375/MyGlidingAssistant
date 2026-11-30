@@ -276,6 +276,8 @@ class TripManagerViewModel @Inject constructor(
         this.currentLocation = null
         this.maxAltitude = 0.0
         this.isLowGpsQuality = false
+        this.takeOffTime = 0
+        this.landingTime = 0
 
         if (resetMap) {
             publishFlightState(FlightState.Initiated)
@@ -301,14 +303,18 @@ class TripManagerViewModel @Inject constructor(
                 val timestamp = System.currentTimeMillis()
                 val mapImageFile = "${pathProvider.providerImagesFilesPath()}/trip_$timestamp.jpeg"
                 val sdf = SimpleDateFormat("dd-MM-yyyy 'at' HH:mm")
-                val date = sdf.format(Date(System.currentTimeMillis()))
+                val date = sdf.format(Date(timestamp))
                 val mapFile = kmlManager.generateKmlFromLocationList(latLngList) // creating and
                 duration = timer.getDuration() //mSec
+                landingTime = timestamp
+                takeOffTime = landingTime - duration
                 val flight = Flight(
                     kml = mapFile,
                     date = date,
                     overallDistance = overallDistance,
                     duration = duration,
+                    takeOffTime = takeOffTime,
+                    landingTime = landingTime,
                     maxDistance = maxDistance,
                     maxAlt = maxAltitude,
                     imageFileName = mapImageFile,
