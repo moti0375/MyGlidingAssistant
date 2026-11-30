@@ -19,7 +19,6 @@ sealed class FlightState {
     data object ShowRecordingInBackground : FlightState()
     class SafetyCirclesReady(val center: LatLng, val circles: List<SafetyCircle>) : FlightState()
     data object LowGpsQuality : FlightState()
-    data object GpsQualityRestored : FlightState()
 }
 
 sealed class SaveStatus(){

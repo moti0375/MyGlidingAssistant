@@ -74,7 +74,6 @@ class TripManagerViewModel @Inject constructor(
      */
     private var currentLocation: Location? = null
     private var accuracy = DEFAULT_ACCURACY
-    private var isLowGpsQuality = false
     private var overallDistance = 0.0f
     private var maxDistance = 0.0f
     private var heading = 0f
@@ -205,21 +204,16 @@ class TripManagerViewModel @Inject constructor(
                 )
             }
             if (currentLocation != null && distanceFromCurrent[0] > MAX_DISTANCE_FILTER_METERS) {
-                Log.w(TAG, "Location rejected: ${distanceFromCurrent[0] / 1000f} km from last known position")
-                if (!isLowGpsQuality) {
-                    isLowGpsQuality = true
-                    publishFlightState(FlightState.LowGpsQuality)
-                }
+                Log.w(TAG, "Low GPS Signal Quality due to distance from last location: ${distanceFromCurrent[0] / 1000f} km")
+                publishFlightState(FlightState.LowGpsQuality)
                 return
             }
+            val goodAccuracy = newLocation.accuracy < accuracy
+
             // only locations that has speed, bearing, and bigger than the
             // speed_filter and accurate will be taken! all other will be
             // ignored!
-            if ((newLocation.accuracy < accuracy) && newLocation.hasSpeed() && newLocation.speed > SPEED_FILTER) {
-                if (isLowGpsQuality) {
-                    isLowGpsQuality = false
-                    publishFlightState(FlightState.GpsQualityRestored)
-                }
+            if (goodAccuracy && newLocation.hasSpeed() && newLocation.speed > SPEED_FILTER) {
                 locations.add(markplace.toString())
                 latLngList.add(LatLng(newLocation.latitude, newLocation.longitude))
 
@@ -255,9 +249,11 @@ class TripManagerViewModel @Inject constructor(
                     }
                 }
             } else {
-                if (!isLowGpsQuality) {
-                    isLowGpsQuality = true
+                if (!goodAccuracy) {
                     publishFlightState(FlightState.LowGpsQuality)
+                    Log.w(TAG, "Low GPS Signal Quality due to speed and accuracy")
+                } else {
+                    Log.w(TAG, "Good GPS Signal Quality but low speed, ignore location")
                 }
             }
             updateRouteStatus(newLocation)
@@ -275,7 +271,6 @@ class TripManagerViewModel @Inject constructor(
         this.startLocation = null
         this.currentLocation = null
         this.maxAltitude = 0.0
-        this.isLowGpsQuality = false
         this.takeOffTime = 0
         this.landingTime = 0
 
