@@ -58,14 +58,10 @@ fun FlightDetailsPanel(
                     value = clockFormatter.format(Date(it))
                 )
             }
-            // Flights saved before landingTime existed only have the save time, which was
-            // taken when the flight ended, inside the date string ("dd-MM-yyyy at HH:mm").
-            val landing = f.landingTime?.let { clockFormatter.format(Date(it)) }
-                ?: f.date?.let { LEGACY_DATE_TIME_REGEX.find(it)?.value }
-            landing?.let {
+            f.landingTime?.let {
                 FlightDetailRow(
                     icon = Icons.Default.FlightLand,
-                    value = it
+                    value = clockFormatter.format(Date(it))
                 )
             }
             FlightDetailRow(
@@ -112,5 +108,3 @@ fun FlightDetailsPanel(
         }
     }
 }
-
-private val LEGACY_DATE_TIME_REGEX = Regex("""\d{1,2}:\d{2}$""")
