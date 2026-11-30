@@ -12,6 +12,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.FlightLand
+import androidx.compose.material.icons.filled.FlightTakeoff
 import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Straighten
@@ -26,6 +28,9 @@ import androidx.compose.ui.unit.dp
 import com.dunihuliapps.myglidingassistant.presentation.units_formatters.HmsFormatter
 import com.dunihuliapps.myglidingassistant.presentation.units_formatters.MetricFormatter
 import data.model.Flight
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun FlightDetailsPanel(
@@ -34,6 +39,7 @@ fun FlightDetailsPanel(
 ) {
     val timeFormatter = remember { HmsFormatter() }
     val distanceFormatter = remember { MetricFormatter() }
+    val clockFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 
     Column(
         modifier = modifier
@@ -45,6 +51,18 @@ fun FlightDetailsPanel(
         flight?.let { f ->
             f.date?.let {
                 FlightDetailRow(Icons.Default.CalendarToday, it)
+            }
+            f.takeOffTime?.let {
+                FlightDetailRow(
+                    icon = Icons.Default.FlightTakeoff,
+                    value = clockFormatter.format(Date(it))
+                )
+            }
+            f.landingTime?.let {
+                FlightDetailRow(
+                    icon = Icons.Default.FlightLand,
+                    value = clockFormatter.format(Date(it))
+                )
             }
             FlightDetailRow(
                 icon = Icons.Default.Timer,

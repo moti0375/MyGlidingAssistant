@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Locale
 import javax.inject.Inject
 
 @HiltViewModel
@@ -52,7 +54,7 @@ class FlightDetailsViewModel @Inject constructor(
         publishState(FlightDetailsState.Loading)
         viewModelScope.launch {
             flightsRepository.let {
-                val flight = it.findById(tripId)
+                val flight = it.findById(tripId)?.let { f -> backfillFlightTimes(f) }
                 flight?.let { f ->
                     this@FlightDetailsViewModel.flight = f
                     val locations = f.kml?.let { kmlPath ->
@@ -68,6 +70,26 @@ class FlightDetailsViewModel @Inject constructor(
     }
 
 
+    /**
+     * Flights saved before take-off/landing times were stored only have [Flight.date], which was
+     * written when the flight was saved at the end. Use it as the landing time, derive take-off
+     * from the duration, and save both so the next load reads them from the database.
+     */
+    private suspend fun backfillFlightTimes(flight: Flight): Flight {
+        if (flight.takeOffTime != null || flight.landingTime != null) return flight
+        val landingTime = flight.date?.let { date ->
+            runCatching { SimpleDateFormat(LEGACY_DATE_PATTERN, Locale.getDefault()).parse(date)?.time }
+                .onFailure { e -> Log.w(TAG, "Failed to parse legacy flight date '$date'", e) }
+                .getOrNull()
+        } ?: return flight
+        val updated = flight.copy(
+            takeOffTime = landingTime - flight.duration,
+            landingTime = landingTime,
+        )
+        flightsRepository.update(updated)
+        return updated
+    }
+
     private fun handleShareImage() {
         val filePath = File("${pathProvider.providesShareImagesDir()}/${flight?.date}_map.png")
         publishState(FlightDetailsState.MapImageFileReady(filePath.path, flight?.name))
@@ -81,6 +103,7 @@ class FlightDetailsViewModel @Inject constructor(
 
 
     companion object{
+        private const val LEGACY_DATE_PATTERN = "dd-MM-yyyy 'at' HH:mm"
         const val TAG = "com.bartovapps.gpstriprec.presentation.screens.trip_details_screen.TripDetailsViewModel"
     }
 }

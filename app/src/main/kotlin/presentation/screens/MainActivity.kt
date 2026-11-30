@@ -293,7 +293,6 @@ class MainActivity : AppCompatActivity(), OnSharedPreferenceChangeListener {
                 Toast.makeText(this, getString(R.string.StillRecording), Toast.LENGTH_SHORT).show()
             }
             is FlightState.LowGpsQuality -> showLowGpsSignal = true
-            is FlightState.GpsQualityRestored -> showLowGpsSignal = false
         }
     }
 
@@ -333,6 +332,9 @@ class MainActivity : AppCompatActivity(), OnSharedPreferenceChangeListener {
     }
 
     private fun processTripUpdate(state: FlightState.FlightUpdated) {
+        if (showLowGpsSignal) {
+            showLowGpsSignal = false
+        }
         mapFrag?.moveToLocationAndDrawLine(state.location)
         speedText = speedFormatter.formatUnits(state.location.speed.toDouble()).toAnnotatedString()
         distanceText = distanceFormatter.formatUnits(state.distance.toDouble()).toAnnotatedString()
