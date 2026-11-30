@@ -209,4 +209,14 @@
     <string name="google_maps_license_title">Google Maps License</string>
     <string name="google_maps_license_body">This app uses the Google Maps Platform, including the Maps SDK for Android and Places SDK for Android, to display maps and location data.\n\nUse of Google Maps Platform is subject to the Google Maps Platform Terms of Service (cloud.google.com/maps-platform/terms) and the Google Privacy Policy (policies.google.com/privacy).\n\nMap data, imagery and location search results are provided by Google and its data providers.</string>
 
+    <!-- Backup &amp; Restore -->
+    <string name="backup_restore_title">Backup &amp; Restore</string>
+    <string name="backup_action">Backup</string>
+    <string name="restore_action">Restore</string>
+    <string name="backup_share_title">Share flights backup</string>
+    <string name="backup_failed">Backup failed</string>
+    <string name="restore_dialog_title">Restore backup</string>
+    <string name="restore_dialog_message">Restore flights, gliders and airfields from this backup? Your current data is kept, and anything that already exists in the app is skipped.</string>
+    <string name="restore_completed">Restored %1$d flights, %2$d gliders and %3$d airfields. %4$d flights already existed.</string>
+    <string name="restore_failed">Restore failed: this file is not a valid backup</string>
 </resources>

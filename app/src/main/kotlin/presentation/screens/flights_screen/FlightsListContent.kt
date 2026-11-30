@@ -1,4 +1,11 @@
 package presentation.screens.flights_screen
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -24,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -31,6 +39,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,10 +51,13 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,6 +85,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import com.dunihuliapps.myglidingassistant.R
 import com.dunihuliapps.myglidingassistant.data.model.Airfield
@@ -100,6 +113,43 @@ fun FlightsListContent(
 
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showUploadDialog by remember { mutableStateOf(false) }
+
+    val backupMode by viewModel.backupMode.collectAsState()
+    val backupInProgress by viewModel.backupInProgress.collectAsState()
+    var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+
+    val restoreFilePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) pendingRestoreUri = uri
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.backupEffects.collect { effect ->
+            when (effect) {
+                is BackupEffect.ShareBackup -> shareBackup(context, effect.file)
+                is BackupEffect.BackupFailed ->
+                    snackbarHostState.showSnackbar(context.getString(R.string.backup_failed))
+                is BackupEffect.RestoreCompleted -> snackbarHostState.showSnackbar(
+                    context.getString(
+                        R.string.restore_completed,
+                        effect.result.flightsRestored,
+                        effect.result.glidersRestored,
+                        effect.result.airfieldsRestored,
+                        effect.result.flightsSkipped,
+                    )
+                )
+                is BackupEffect.RestoreFailed ->
+                    snackbarHostState.showSnackbar(context.getString(R.string.restore_failed))
+            }
+        }
+    }
+
+    BackHandler(enabled = backupMode) {
+        viewModel.mapEventToState(FlightsListEvent.ExitBackupMode)
+    }
 
     LaunchedEffect(Unit) {
         viewModel.mapEventToState(FlightsListEvent.GetAllFlights)
@@ -161,6 +211,26 @@ fun FlightsListContent(
         )
     }
 
+    pendingRestoreUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingRestoreUri = null },
+            icon = { Icon(imageVector = Icons.Default.Restore, contentDescription = null) },
+            title = { Text(stringResource(R.string.restore_dialog_title)) },
+            text = { Text(stringResource(R.string.restore_dialog_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingRestoreUri = null
+                    viewModel.mapEventToState(FlightsListEvent.RestoreBackup(uri))
+                }) { Text(stringResource(R.string.restore_action)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestoreUri = null }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+
     editingFlight?.let { flight ->
         EditFlightDetailsDialog(
             flight = flight,
@@ -179,50 +249,92 @@ fun FlightsListContent(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            if (inSelectionMode) {
-                TopAppBar(
-                    title = {
-                        CompositionLocalProvider(LocalLayoutDirection provides rememberLocaleTextDirection()) {
-                            Text(stringResource(R.string.flights_selected_count, selectedFlightIds.size))
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = {
-                            viewModel.mapEventToState(FlightsListEvent.ClearSelectedFlight)
-                        }) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear selection")
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = { showDeleteDialog = true }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete")
-                        }
-                        if (selectedFlightIds.size == 1) {
+            Column {
+                if (backupMode) {
+                    TopAppBar(
+                        title = {
+                            CompositionLocalProvider(LocalLayoutDirection provides rememberLocaleTextDirection()) {
+                                Text(stringResource(R.string.backup_restore_title))
+                            }
+                        },
+                        navigationIcon = {
                             IconButton(onClick = {
-                                viewModel.mapEventToState(FlightsListEvent.EditFlightClicked)
+                                viewModel.mapEventToState(FlightsListEvent.ExitBackupMode)
                             }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit")
+                                Icon(Icons.Default.Close, contentDescription = "Close backup and restore")
                             }
-                            IconButton(onClick = { showUploadDialog = true }) {
-                                Icon(Icons.Default.FileUpload, contentDescription = "Upload")
+                        },
+                        actions = {
+                            IconButton(onClick = {
+                                viewModel.mapEventToState(FlightsListEvent.CreateBackup)
+                            }) {
+                                Icon(Icons.Default.Backup, contentDescription = stringResource(R.string.backup_action))
+                            }
+                            IconButton(onClick = {
+                                viewModel.mapEventToState(FlightsListEvent.ExitBackupMode)
+                                restoreFilePicker.launch(BACKUP_MIME_TYPES)
+                            }) {
+                                Icon(Icons.Default.Restore, contentDescription = stringResource(R.string.restore_action))
                             }
                         }
-                    }
-                )
-            } else {
-                TopAppBar(
-                    title = {
-                        CompositionLocalProvider(LocalLayoutDirection provides rememberLocaleTextDirection()) {
-                            Text(stringResource(R.string.flights_list_title))
+                    )
+                } else if (inSelectionMode) {
+                    TopAppBar(
+                        title = {
+                            CompositionLocalProvider(LocalLayoutDirection provides rememberLocaleTextDirection()) {
+                                Text(stringResource(R.string.flights_selected_count, selectedFlightIds.size))
+                            }
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = {
+                                viewModel.mapEventToState(FlightsListEvent.ClearSelectedFlight)
+                            }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear selection")
+                            }
+                        },
+                        actions = {
+                            IconButton(onClick = { showDeleteDialog = true }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Delete")
+                            }
+                            if (selectedFlightIds.size == 1) {
+                                IconButton(onClick = {
+                                    viewModel.mapEventToState(FlightsListEvent.EditFlightClicked)
+                                }) {
+                                    Icon(Icons.Default.Edit, contentDescription = "Edit")
+                                }
+                                IconButton(onClick = { showUploadDialog = true }) {
+                                    Icon(Icons.Default.FileUpload, contentDescription = "Upload")
+                                }
+                            }
                         }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    )
+                } else {
+                    TopAppBar(
+                        title = {
+                            CompositionLocalProvider(LocalLayoutDirection provides rememberLocaleTextDirection()) {
+                                Text(
+                                    text = stringResource(R.string.flights_list_title),
+                                    modifier = Modifier.combinedClickable(
+                                        onClick = {},
+                                        onLongClick = {
+                                            viewModel.mapEventToState(FlightsListEvent.EnterBackupMode)
+                                        }
+                                    )
+                                )
+                            }
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = onBack) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            }
                         }
-                    }
-                )
+                    )
+                }
+                if (backupInProgress) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
             }
         }
     ) { paddingValues ->
@@ -285,6 +397,26 @@ fun FlightsListContent(
                 }
             }
         }
+    }
+}
+
+private val BACKUP_MIME_TYPES = arrayOf(
+    "application/zip",
+    "application/x-zip-compressed",
+    "application/octet-stream",
+)
+
+private fun shareBackup(context: Context, file: java.io.File) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+    val share = Intent(Intent.ACTION_SEND).apply {
+        type = "application/zip"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    try {
+        context.startActivity(Intent.createChooser(share, context.getString(R.string.backup_share_title)))
+    } catch (e: Exception) {
+        Toast.makeText(context, context.getString(R.string.backup_failed), Toast.LENGTH_LONG).show()
     }
 }
 

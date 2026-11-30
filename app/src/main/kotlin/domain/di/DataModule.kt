@@ -16,6 +16,8 @@ import com.dunihuliapps.myglidingassistant.domain.datasources.flights.FlightsLoc
 import com.dunihuliapps.myglidingassistant.domain.datasources.flights.FlightsLocalDatasourceImpl
 import com.dunihuliapps.myglidingassistant.domain.datasources.gliders.GlidersLocalDatasource
 import com.dunihuliapps.myglidingassistant.domain.datasources.gliders.GlidersLocalDatasourceImpl
+import com.dunihuliapps.myglidingassistant.domain.backup.BackupManager
+import com.dunihuliapps.myglidingassistant.domain.backup.BackupManagerImpl
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -59,6 +61,10 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindAirfieldsRepository(airfieldsRepositoryImpl: AirfieldsRepositoryImpl): AirfieldsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindBackupManager(backupManagerImpl: BackupManagerImpl): BackupManager
 
 
     companion object{

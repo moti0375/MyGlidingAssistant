@@ -3,4 +3,5 @@
     <external-path name="external_files" path="."/>
     <external-files-path name="my_images" path="Pictures" />
     <files-path name="glider_images" path="glider_images/"/>
+    <cache-path name="backups" path="backups/"/>
 </paths>

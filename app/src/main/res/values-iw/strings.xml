@@ -181,4 +181,14 @@
     <string name="google_maps_license_title">רישיון Google Maps</string>
     <string name="google_maps_license_body">אפליקציה זו משתמשת ב-Google Maps Platform, כולל Maps SDK for Android ו-Places SDK for Android, כדי להציג מפות ונתוני מיקום.\n\nהשימוש ב-Google Maps Platform כפוף לתנאי השימוש של Google Maps Platform (cloud.google.com/maps-platform/terms) ולמדיניות הפרטיות של Google (policies.google.com/privacy).\n\nנתוני המפה, התמונות ותוצאות חיפוש המיקום מסופקים על ידי Google וספקי הנתונים שלה.</string>
 
+    <!-- Backup &amp; Restore -->
+    <string name="backup_restore_title">גיבוי ושחזור</string>
+    <string name="backup_action">גיבוי</string>
+    <string name="restore_action">שחזור</string>
+    <string name="backup_share_title">שיתוף גיבוי טיסות</string>
+    <string name="backup_failed">הגיבוי נכשל</string>
+    <string name="restore_dialog_title">שחזור גיבוי</string>
+    <string name="restore_dialog_message">לשחזר טיסות, דאונים ושדות תעופה מהגיבוי הזה? הנתונים הקיימים יישמרו, ופריטים שכבר קיימים באפליקציה ידולגו.</string>
+    <string name="restore_completed">שוחזרו %1$d טיסות, %2$d דאונים ו-%3$d שדות תעופה. %4$d טיסות כבר היו קיימות.</string>
+    <string name="restore_failed">השחזור נכשל: הקובץ אינו גיבוי תקין</string>
 </resources>
