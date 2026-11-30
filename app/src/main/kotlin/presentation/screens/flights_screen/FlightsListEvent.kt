@@ -1,4 +1,5 @@
 package presentation.screens.flights_screen
+import android.net.Uri
 import data.model.Flight
 
 sealed class FlightsListEvent {
@@ -15,4 +16,9 @@ sealed class FlightsListEvent {
     data class ToggleFlightSelection(val flightId: Long) : FlightsListEvent()
     object DismissEditFlight : FlightsListEvent()
     data class UpdateFlightDetails(val flight: Flight) : FlightsListEvent()
+
+    object EnterBackupMode : FlightsListEvent()
+    object ExitBackupMode : FlightsListEvent()
+    object CreateBackup : FlightsListEvent()
+    data class RestoreBackup(val uri: Uri) : FlightsListEvent()
 }
