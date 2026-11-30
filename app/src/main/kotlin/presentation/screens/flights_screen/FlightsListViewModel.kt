@@ -11,6 +11,7 @@ import com.dunihuliapps.myglidingassistant.data.repositories.gliders.GlidersRepo
 import com.dunihuliapps.myglidingassistant.domain.backup.BackupManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import data.model.Flight
+import data.model.flightTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -110,8 +111,13 @@ class FlightsListViewModel @Inject constructor(
 
     private suspend fun getAllFlights() {
         _state.value = FlightsListState.Loading
-        flightsRepository.getAllFlights().collect {
-            _state.value = FlightsListState.FlightsLoaded(it)
+        flightsRepository.getAllFlights().collect { flights ->
+            // Newest flight first, by flight time rather than insertion order, so flights
+            // added by a restore are listed where they belong.
+            val sorted = flights.sortedWith(
+                compareByDescending<Flight> { it.flightTime }.thenByDescending { it.id }
+            )
+            _state.value = FlightsListState.FlightsLoaded(sorted)
         }
     }
 

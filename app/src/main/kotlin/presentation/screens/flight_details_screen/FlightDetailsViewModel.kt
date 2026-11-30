@@ -9,12 +9,11 @@ import com.dunihuliapps.myglidingassistant.domain.files.kml.KmlManager
 import com.dunihuliapps.myglidingassistant.domain.files.path_provider.PathProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import data.model.Flight
+import data.model.parseFlightDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Locale
 import javax.inject.Inject
 
 @HiltViewModel
@@ -77,11 +76,10 @@ class FlightDetailsViewModel @Inject constructor(
      */
     private suspend fun backfillFlightTimes(flight: Flight): Flight {
         if (flight.takeOffTime != null || flight.landingTime != null) return flight
-        val landingTime = flight.date?.let { date ->
-            runCatching { SimpleDateFormat(LEGACY_DATE_PATTERN, Locale.getDefault()).parse(date)?.time }
-                .onFailure { e -> Log.w(TAG, "Failed to parse legacy flight date '$date'", e) }
-                .getOrNull()
-        } ?: return flight
+        val landingTime = parseFlightDate(flight.date) ?: run {
+            Log.w(TAG, "Failed to parse legacy flight date '${flight.date}'")
+            return flight
+        }
         val updated = flight.copy(
             takeOffTime = landingTime - flight.duration,
             landingTime = landingTime,
@@ -103,7 +101,6 @@ class FlightDetailsViewModel @Inject constructor(
 
 
     companion object{
-        private const val LEGACY_DATE_PATTERN = "dd-MM-yyyy 'at' HH:mm"
         const val TAG = "com.bartovapps.gpstriprec.presentation.screens.trip_details_screen.TripDetailsViewModel"
     }
 }
