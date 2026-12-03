@@ -1,4 +1,11 @@
 package presentation.screens.flights_screen
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -24,12 +31,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,15 +51,19 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -65,16 +79,20 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import com.dunihuliapps.myglidingassistant.R
-import com.dunihuliapps.myglidingassistnat.data.model.Glider
-import com.dunihuliapps.myglidingassistnat.presentation.units_formatters.HmsFormatter
+import com.dunihuliapps.myglidingassistant.data.model.Airfield
+import com.dunihuliapps.myglidingassistant.data.model.Glider
+import com.dunihuliapps.myglidingassistant.presentation.units_formatters.HmsFormatter
 import data.model.Flight
+import presentation.composables.rememberLocaleTextDirection
 import java.io.File
 
 private const val TRIP_NAME_MAX_LENGTH = 25
@@ -84,16 +102,54 @@ private const val TRIP_NAME_MAX_LENGTH = 25
 fun FlightsListContent(
     viewModel: FlightsListViewModel,
     onFlightClick: (Flight) -> Unit,
-    onUploadConfirmed: () -> Unit,
+    onUploadConfirmed: (Flight) -> Unit,
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
     val selectedFlightIds by viewModel.selectedFlightIds.collectAsState()
     val editingFlight by viewModel.editSelectedFlight.collectAsState()
     val gliders by viewModel.gliders.collectAsState()
+    val airfields by viewModel.airfields.collectAsState()
 
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showUploadDialog by remember { mutableStateOf(false) }
+
+    val backupMode by viewModel.backupMode.collectAsState()
+    val backupInProgress by viewModel.backupInProgress.collectAsState()
+    var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+
+    val restoreFilePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) pendingRestoreUri = uri
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.backupEffects.collect { effect ->
+            when (effect) {
+                is BackupEffect.ShareBackup -> shareBackup(context, effect.file)
+                is BackupEffect.BackupFailed ->
+                    snackbarHostState.showSnackbar(context.getString(R.string.backup_failed))
+                is BackupEffect.RestoreCompleted -> snackbarHostState.showSnackbar(
+                    context.getString(
+                        R.string.restore_completed,
+                        effect.result.flightsRestored,
+                        effect.result.glidersRestored,
+                        effect.result.airfieldsRestored,
+                        effect.result.flightsSkipped,
+                    )
+                )
+                is BackupEffect.RestoreFailed ->
+                    snackbarHostState.showSnackbar(context.getString(R.string.restore_failed))
+            }
+        }
+    }
+
+    BackHandler(enabled = backupMode) {
+        viewModel.mapEventToState(FlightsListEvent.ExitBackupMode)
+    }
 
     LaunchedEffect(Unit) {
         viewModel.mapEventToState(FlightsListEvent.GetAllFlights)
@@ -141,8 +197,9 @@ fun FlightsListContent(
             text = { Text(stringResource(R.string.UploadTrip)) },
             confirmButton = {
                 TextButton(onClick = {
+                    val flightToUpload = flights.firstOrNull { it.id in selectedFlightIds }
                     showUploadDialog = false
-                    onUploadConfirmed()
+                    flightToUpload?.let { onUploadConfirmed(it) }
                 }) { Text(stringResource(R.string.YES)) }
             },
             dismissButton = {
@@ -154,10 +211,31 @@ fun FlightsListContent(
         )
     }
 
+    pendingRestoreUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingRestoreUri = null },
+            icon = { Icon(imageVector = Icons.Default.Restore, contentDescription = null) },
+            title = { Text(stringResource(R.string.restore_dialog_title)) },
+            text = { Text(stringResource(R.string.restore_dialog_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingRestoreUri = null
+                    viewModel.mapEventToState(FlightsListEvent.RestoreBackup(uri))
+                }) { Text(stringResource(R.string.restore_action)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestoreUri = null }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+
     editingFlight?.let { flight ->
         EditFlightDetailsDialog(
             flight = flight,
             gliders = gliders,
+            airfields = airfields,
             onConfirm = { updatedFlight ->
                 viewModel.mapEventToState(FlightsListEvent.UpdateFlightDetails(updatedFlight))
                 viewModel.mapEventToState(FlightsListEvent.DismissEditFlight)
@@ -171,42 +249,92 @@ fun FlightsListContent(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            if (inSelectionMode) {
-                TopAppBar(
-                    title = { Text("Selected ${selectedFlightIds.size}") },
-                    navigationIcon = {
-                        IconButton(onClick = {
-                            viewModel.mapEventToState(FlightsListEvent.ClearSelectedFlight)
-                        }) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear selection")
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = { showDeleteDialog = true }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete")
-                        }
-                        if (selectedFlightIds.size == 1) {
+            Column {
+                if (backupMode) {
+                    TopAppBar(
+                        title = {
+                            CompositionLocalProvider(LocalLayoutDirection provides rememberLocaleTextDirection()) {
+                                Text(stringResource(R.string.backup_restore_title))
+                            }
+                        },
+                        navigationIcon = {
                             IconButton(onClick = {
-                                viewModel.mapEventToState(FlightsListEvent.EditFlightClicked)
+                                viewModel.mapEventToState(FlightsListEvent.ExitBackupMode)
                             }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit")
+                                Icon(Icons.Default.Close, contentDescription = "Close backup and restore")
                             }
-                            IconButton(onClick = { showUploadDialog = true }) {
-                                Icon(Icons.Default.FileUpload, contentDescription = "Upload")
+                        },
+                        actions = {
+                            IconButton(onClick = {
+                                viewModel.mapEventToState(FlightsListEvent.CreateBackup)
+                            }) {
+                                Icon(Icons.Default.Backup, contentDescription = stringResource(R.string.backup_action))
+                            }
+                            IconButton(onClick = {
+                                viewModel.mapEventToState(FlightsListEvent.ExitBackupMode)
+                                restoreFilePicker.launch(BACKUP_MIME_TYPES)
+                            }) {
+                                Icon(Icons.Default.Restore, contentDescription = stringResource(R.string.restore_action))
                             }
                         }
-                    }
-                )
-            } else {
-                TopAppBar(
-                    title = { Text("Recorded Flights") },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    )
+                } else if (inSelectionMode) {
+                    TopAppBar(
+                        title = {
+                            CompositionLocalProvider(LocalLayoutDirection provides rememberLocaleTextDirection()) {
+                                Text(stringResource(R.string.flights_selected_count, selectedFlightIds.size))
+                            }
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = {
+                                viewModel.mapEventToState(FlightsListEvent.ClearSelectedFlight)
+                            }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear selection")
+                            }
+                        },
+                        actions = {
+                            IconButton(onClick = { showDeleteDialog = true }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Delete")
+                            }
+                            if (selectedFlightIds.size == 1) {
+                                IconButton(onClick = {
+                                    viewModel.mapEventToState(FlightsListEvent.EditFlightClicked)
+                                }) {
+                                    Icon(Icons.Default.Edit, contentDescription = "Edit")
+                                }
+                                IconButton(onClick = { showUploadDialog = true }) {
+                                    Icon(Icons.Default.FileUpload, contentDescription = "Upload")
+                                }
+                            }
                         }
-                    }
-                )
+                    )
+                } else {
+                    TopAppBar(
+                        title = {
+                            CompositionLocalProvider(LocalLayoutDirection provides rememberLocaleTextDirection()) {
+                                Text(
+                                    text = stringResource(R.string.flights_list_title),
+                                    modifier = Modifier.combinedClickable(
+                                        onClick = {},
+                                        onLongClick = {
+                                            viewModel.mapEventToState(FlightsListEvent.EnterBackupMode)
+                                        }
+                                    )
+                                )
+                            }
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = onBack) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            }
+                        }
+                    )
+                }
+                if (backupInProgress) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
             }
         }
     ) { paddingValues ->
@@ -269,6 +397,26 @@ fun FlightsListContent(
                 }
             }
         }
+    }
+}
+
+private val BACKUP_MIME_TYPES = arrayOf(
+    "application/zip",
+    "application/x-zip-compressed",
+    "application/octet-stream",
+)
+
+private fun shareBackup(context: Context, file: java.io.File) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+    val share = Intent(Intent.ACTION_SEND).apply {
+        type = "application/zip"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    try {
+        context.startActivity(Intent.createChooser(share, context.getString(R.string.backup_share_title)))
+    } catch (e: Exception) {
+        Toast.makeText(context, context.getString(R.string.backup_failed), Toast.LENGTH_LONG).show()
     }
 }
 
@@ -378,6 +526,28 @@ private fun FlightItem(
                         )
                     }
                 }
+                if (!flight.airfield.isNullOrEmpty()) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Flag,
+                            contentDescription = null,
+                            modifier = Modifier.size(12.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = flight.airfield,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
                 if (!flight.glider.isNullOrEmpty()) {
                     Row(
                         modifier = Modifier.weight(1f),
@@ -437,11 +607,13 @@ private fun EmptyFlightsContent() {
                 )
             }
             Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = "Nothing Here",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-            )
+            CompositionLocalProvider(LocalLayoutDirection provides rememberLocaleTextDirection()) {
+                Text(
+                    text = stringResource(R.string.empty_flights_hint),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                )
+            }
         }
     }
 }
@@ -451,14 +623,17 @@ private fun EmptyFlightsContent() {
 private fun EditFlightDetailsDialog(
     flight: Flight,
     gliders: List<Glider>,
+    airfields: List<Airfield>,
     onConfirm: (Flight) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var name by remember(flight.id) { mutableStateOf(flight.name ?: "") }
     var selectedGliderCallsign by remember(flight.id) { mutableStateOf(flight.glider) }
+    var selectedAirfieldName by remember(flight.id) { mutableStateOf(flight.airfield) }
     var firstPilot by remember(flight.id) { mutableStateOf(flight.firstPilot ?: "") }
     var secondPilot by remember(flight.id) { mutableStateOf(flight.secondPilot ?: "") }
     var gliderDropdownExpanded by remember { mutableStateOf(false) }
+    var airfieldDropdownExpanded by remember { mutableStateOf(false) }
 
     val selectedGlider = gliders.find { it.callsign == selectedGliderCallsign }
     val isTwoSeater = selectedGlider?.seats == 2
@@ -475,8 +650,14 @@ private fun EditFlightDetailsDialog(
                 tint = MaterialTheme.colorScheme.primary
             )
         },
-        title = { Text("Edit flight details") },
+        title = {
+            CompositionLocalProvider(LocalLayoutDirection provides rememberLocaleTextDirection()) {
+                Text(stringResource(R.string.edit_flight_details_title))
+            }
+        },
         text = {
+            val textDirection = rememberLocaleTextDirection()
+            CompositionLocalProvider(LocalLayoutDirection provides textDirection) {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -509,7 +690,7 @@ private fun EditFlightDetailsDialog(
                         value = selectedGliderLabel,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Glider") },
+                        label = { Text(stringResource(R.string.glider_label)) },
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = gliderDropdownExpanded)
                         }
@@ -539,13 +720,53 @@ private fun EditFlightDetailsDialog(
                     }
                 }
 
+                // Airfield picker
+                ExposedDropdownMenuBox(
+                    expanded = airfieldDropdownExpanded,
+                    onExpandedChange = { airfieldDropdownExpanded = it }
+                ) {
+                    OutlinedTextField(
+                        modifier = Modifier
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth(),
+                        value = selectedAirfieldName ?: "",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.airfield_label)) },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = airfieldDropdownExpanded)
+                        }
+                    )
+                    ExposedDropdownMenu(
+                        expanded = airfieldDropdownExpanded,
+                        onDismissRequest = { airfieldDropdownExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("None") },
+                            onClick = {
+                                selectedAirfieldName = null
+                                airfieldDropdownExpanded = false
+                            }
+                        )
+                        airfields.forEach { airfield ->
+                            DropdownMenuItem(
+                                text = { Text(airfield.name) },
+                                onClick = {
+                                    selectedAirfieldName = airfield.name
+                                    airfieldDropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
                 // First pilot
                 OutlinedTextField(
                     modifier = Modifier.fillMaxWidth(),
                     value = firstPilot,
                     onValueChange = { firstPilot = it },
                     singleLine = true,
-                    label = { Text("First pilot") }
+                    label = { Text(stringResource(R.string.first_pilot_label)) }
                 )
 
                 // Second pilot — only for 2-seat gliders
@@ -555,9 +776,10 @@ private fun EditFlightDetailsDialog(
                         value = secondPilot,
                         onValueChange = { secondPilot = it },
                         singleLine = true,
-                        label = { Text("Second pilot") }
+                        label = { Text(stringResource(R.string.second_pilot_label)) }
                     )
                 }
+            }
             }
         },
         confirmButton = {
@@ -566,6 +788,7 @@ private fun EditFlightDetailsDialog(
                     flight.copy(
                         name = name.takeIf { it.isNotBlank() },
                         glider = selectedGliderCallsign,
+                        airfield = selectedAirfieldName,
                         firstPilot = firstPilot.takeIf { it.isNotBlank() },
                         secondPilot = if (isTwoSeater) secondPilot.takeIf { it.isNotBlank() } else null
                     )

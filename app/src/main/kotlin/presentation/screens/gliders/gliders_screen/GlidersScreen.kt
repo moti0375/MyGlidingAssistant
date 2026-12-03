@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -18,22 +19,28 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.dunihuliapps.myglidingassistnat.data.model.Glider
+import com.dunihuliapps.myglidingassistant.R
+import com.dunihuliapps.myglidingassistant.data.model.Glider
 import presentation.composables.EmptyGlidersContent
 import presentation.composables.GliderListItem
+import presentation.composables.rememberLocaleTextDirection
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GlidersScreen(
     viewModel: GlidersViewModel,
-    onAddClick: (glider: Glider?) -> Unit
+    onAddClick: (glider: Glider?) -> Unit,
+    onBack: () -> Unit,
 ) {
     val gliders by viewModel.gliders.collectAsState()
 
@@ -73,7 +80,18 @@ fun GlidersScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("My Gliders") },
+                title = {
+                    CompositionLocalProvider(LocalLayoutDirection provides rememberLocaleTextDirection()) {
+                        Text(stringResource(R.string.my_gliders_title))
+                    }
+                },
+                navigationIcon = {
+                    if (selectedGliderForDelete == null) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    }
+                },
                 actions = {
                     if (selectedGliderForDelete != null) {
                         // Delete Icon (Contextual Action)

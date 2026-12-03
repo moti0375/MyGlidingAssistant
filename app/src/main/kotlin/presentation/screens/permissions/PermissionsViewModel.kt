@@ -1,4 +1,4 @@
-package com.dunihuliapps.myglidingassistnat.presentation.screens.splash_screen
+package presentation.screens.permissions
 
 import android.Manifest
 import android.os.Build
@@ -12,10 +12,11 @@ import javax.inject.Inject
 @HiltViewModel
 class PermissionsViewModel @Inject constructor() : ViewModel() {
 
+    enum class PermissionType { LOCATION, NOTIFICATIONS, STORAGE }
+
     data class PermissionStep(
         val permission: String,
-        val title: String,
-        val message: String,
+        val type: PermissionType,
         val isMandatory: Boolean
     )
 
@@ -34,7 +35,6 @@ class PermissionsViewModel @Inject constructor() : ViewModel() {
     fun initPermissionChain(
         hasLocation: Boolean,
         hasNotifications: Boolean,
-        hasMediaImages: Boolean,
         hasStorage: Boolean
     ) {
         steps.clear()
@@ -44,8 +44,7 @@ class PermissionsViewModel @Inject constructor() : ViewModel() {
         if (!hasLocation) {
             steps.add(PermissionStep(
                 Manifest.permission.ACCESS_FINE_LOCATION,
-                "Location Access",
-                "This app needs location access to track and record your trips accurately.",
+                PermissionType.LOCATION,
                 true
             ))
         }
@@ -54,27 +53,16 @@ class PermissionsViewModel @Inject constructor() : ViewModel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotifications) {
             steps.add(PermissionStep(
                 Manifest.permission.POST_NOTIFICATIONS,
-                "Notifications",
-                "We need notification access to show your recording status in the background.",
+                PermissionType.NOTIFICATIONS,
                 false
             ))
         }
 
-        // 3. Photos/Media (Android 13+) or Storage (Legacy)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (!hasMediaImages) {
-                steps.add(PermissionStep(
-                    Manifest.permission.READ_MEDIA_IMAGES,
-                    "Photo Access",
-                    "Access is needed to attach photos to your recorded trips.",
-                    false
-                ))
-            }
-        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && !hasStorage) {
+        // 3. Storage (Legacy, pre-Android 10)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && !hasStorage) {
             steps.add(PermissionStep(
                 Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                "Storage Access",
-                "Storage access is required to save your trip KML files.",
+                PermissionType.STORAGE,
                 false
             ))
         }
@@ -97,6 +85,7 @@ class PermissionsViewModel @Inject constructor() : ViewModel() {
         if (stepIndex < steps.size) {
             _currentStep.value = steps[stepIndex]
         } else {
+            _currentStep.value = null
             _navigateToMain.value = true
         }
     }

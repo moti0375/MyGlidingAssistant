@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="app_name">מקליט GPS</string>
+    <string name="app_name">יומן הדאיה שלי</string>
     <string name="action_settings">הגדרות</string>
     <string name="Close">סגור</string>
     <string name="NewTrip">הקלטה חדשה</string>
@@ -24,19 +24,18 @@
 	<string name="NO">לא</string>    
 
 	<string name="WaitForGPS">המתן למציאת מיקומך ע״י GPS...</string>    
-		<string name="LocationFounded">מיקומך נמצא, ניתן להתחיל במסלול</string>    
+    <string name="LocationFounded">מיקומך נמצא, טיסה נעימה</string>
 	<string name="Goodbye">להתראות...</string>    
 
     <!-- Trip Manager -->
-	<string name="NotEnoughData">אין מספיק נתונים, המסלול לא ישמר..</string>    
-	<string name="TripSaved">המסלול נשמר בהצלחה</string>    
+	<string name="NotEnoughData">אין מספיק נתונים, הטיסה לא תישמר..</string>
+	<string name="TripSaved">הטיסה נשמר בהצלחה</string>
 							
     <!-- Settings onItemSelection Strings -->
-    <string name="RecordedTrips">המסלולים שלי</string>
+    <string name="RecordedTrips">הטיסות שלי</string>
     <string name="GoogleAggreement">הסכם שימוש גוגל</string>
     <string name="AppSettings">הגדרות</string>
-    <string name="StartMusicPlayer">נגן מוזיקה</string>
-    
+
     
     <!-- Settings strings -->
     <string name="unites_category">יחידות מדידה</string>
@@ -53,7 +52,7 @@
    
     <string name="MapCategory">הגדרות מפה</string>
     <string name="LineColorTitle">צבע מסלול</string>
-    <string name="LineColorSummary">הצבע בו יוצג המסלול</string>
+    <string name="LineColorSummary">הצבע בו יוצג מסלול הטיסה</string>
     
     <string name="ZoomTitle">זום</string>
     <string name="ZoomSummary">זום מצלמת מפה</string>
@@ -61,12 +60,12 @@
     <string name="LineWidthTitle">רוחב קו מסלול</string>
     <string name="LineWidthSummary">רוחב של קו המסלול</string>
 
-    <string name="SavingOptionsCategory">אפשרויות שמירת מסלול</string>
-    <string name="AutoSaveSummary">אפשרויות שמירת מסלול אוטומטי</string>
-    <string name="AutoSaveTitle">שמירת מסלול אוטומטי</string>
+    <string name="SavingOptionsCategory">אפשרויות שמירה</string>
+    <string name="AutoSaveSummary">אפשרויות שמירת אוטומטית</string>
+    <string name="AutoSaveTitle">שמירה אוטומטית</string>
 
         <!-- Recorded Trip Tabs Activity -->
-    <string name="RecordedDetailedTitle">נתוני מסלול</string>    
+    <string name="RecordedDetailedTitle">נתוני טיסה</string>
     <string name="When">תאריך</string>    
     <string name="Duration">משך זמן</string>    
     <string name="Distance">מרחק</string>    
@@ -78,27 +77,27 @@
     
    <!-- Recorded Trip Map Tab Activity -->
     <string name="MapUnavailable">קובץ מפה אינו נמצא...</string>
-    <string name="displaying_trip">מציג את המסלול שלך, אנא המתן...</string>
+    <string name="displaying_trip">מציג את הטיסה שלך, אנא המתן...</string>
 
     
      <!-- Recorded Trip Details Tabs Activity -->
     <string name="unavailable_data">המידע אינו זמין...</string>
 
      <!-- Recorded Trips List Activity -->
-    <string name="NoTripsHint">אין הקלטות עדיין...</string>    
-    <string name="TripTitleDialogTitle">עריכת שם מסלול</string>    
-    <string name="EnterTripTitle">שם המסלול</string>    
+    <string name="NoTripsHint">אין טיסות עדיין...</string>
+    <string name="TripTitleDialogTitle">עריכת תיאור הטיסה</string>
+    <string name="EnterTripTitle">שם</string>
     <string name="Done">סיום</string>    
     <string name="Cancel">בטל</string>    
     <string name="Trip">מסלול</string>    
-    <string name="Trips">מסלולים</string>    
-	<string name="DeleteDialog">למחוק מסלולים נבחרים?</string>    
-    <string name="NoTitleHint">מסלול ללא שם...</string>    
+    <string name="Trips">הטיסות שלי</string>
+	<string name="DeleteDialog">למחוק טיסות נבחרות?</string>
+    <string name="NoTitleHint">טיסה ללא שם...</string>
     <string name="MergeTrips">לאחד מסלולים אלו?</string>    
     <string name="MergeingTrips">מאחד מסלולים, נא להמתין...</string>    
     <string name="ContinuousMergerTrips">יש לבחור מסלולים רצופים בעד 300 מטר</string>    
     <string name="Completed">בוצע</string>    
-    <string name="UploadTrip">להעלות מסלול זה?</string>
+    <string name="UploadTrip">להעלות טיסה זו?</string>
     <string name="NoFlights">השמים מחכים</string>
 
     <!-- License Activity -->
@@ -123,5 +122,73 @@
     <string name="unable_to_open_kml">לא ניתן לקרוא קובץ מפה או קובץ לא נתמך</string>
     <string name="title_activity_gps_trip_rec_gallery">גלריית המסלול שלי</string>
 
+    <!-- Onboarding -->
+    <string name="onboarding_welcome_title">ברוכים הבאים ל-%1$s</string>
+    <string name="onboarding_welcome_description">המלווה שלך למעקב ותיעוד של כל טיסת דאייה.</string>
+    <string name="onboarding_glider_title">הגדר את הדאון שלך</string>
+    <string name="onboarding_glider_description">הוסף את פרטי הדאונים שלך כדי שכל טיסה תתועד עם כלי הטיס הנכון.</string>
+    <string name="onboarding_airfield_title">הגדר את שדה התעופה שלך</string>
+    <string name="onboarding_airfield_description">הגדירו את שדה הבית שלך לקבלת אזורי בטיחות מדויקים סביבו.</string>
+    <string name="onboarding_track_title">מעקב אחר הטיסה שלך</string>
+    <string name="onboarding_track_description">תעוד של המסלול, המהירות, הגובה והמרחק בזמן אמת על המפה.</string>
+    <string name="onboarding_log_title">תעד/י את הטיסות שלך</string>
+    <string name="onboarding_log_description">שמור/י כל טיסה ביומן הטיסות שלך וצפה/י בה בכל עת.</string>
+    <string name="onboarding_skip">דלג</string>
+    <string name="onboarding_next">הבא</string>
+    <string name="onboarding_get_started">הבה נתחיל</string>
 
+    <!-- Terms and Conditions -->
+    <string name="terms_title">תנאים והגבלות</string>
+    <string name="terms_body">אפליקציה זו משתמשת במיקום המכשיר שלך כדי לתעד ולהציג את טיסות הדאייה שלך. טיסות, דאונים ושדות תעופה שתוסיף נשמרים באופן מקומי במכשיר שלך.\n\nאפליקציה זו מסתמכת על אות ה-GPS של המכשיר שלך למעקב אחר הטיסה. אות GPS חלש, לקוי או חסום עלול לגרום לקריאות שגויות או לאובדן נתוני הטיסה. יש לוודא את המיקום והגובה שלך באמצעים נוספים כאשר אות ה-GPS אינו ודאי.\n\nמעגלי הבטיחות המוצגים על המפה מחושבים לפי יחס הגלישה (glide ratio) של הדאון שנבחר, בהנחת חזרה למיקום הזינוק או למנחת שנבחר, עם גובה בטיחות מינימלי של 1500 רגל. אם לא נבחר דאון, נעשה שימוש ביחס גלישה ברירת מחדל של 18:1. מעגלים אלה הם הערכה בלבד ואינם לוקחים בחשבון רוח, טופוגרפיה או תנאי טיסה אחרים.\n\nכדי לסייע בשיפור היציבות והדיוק של האפליקציה, ייתכן שהאפליקציה תאסוף נתוני שימוש וקריסות באופן אנונימי. איסוף זה אינו כולל את מיקומך או כל מידע אישי או רגיש אחר.\n\nהשימוש ביומן הטיסות הוא באחריותך הבלעדית. המפתח אינו אחראי לכל נזק לציוד או פגיעה באנשים כתוצאה משימוש באפליקציה. אפליקציה זו אינה תחליף להסתכלות מסביב בזמן הטיסה.\n\n%1$s מסופקת \"כמות שהיא\", ללא כל אחריות, ואינה תחליף למכשירי טיסה רשמיים או מפות תעופה. האחריות על החלטות הבטיחות בטיסה שלך היא שלך בלבד.\n\nהמפתח פועל באופן שוטף לשיפור האפליקציה ולהוספת תכונות חדשות בגרסאות עתידיות.\n\nבהמשך השימוש, הנך מאשר כי קראת והנך מסכים לתנאים אלה.</string>
+    <string name="terms_checkbox_label">קראתי ואני מסכים לתנאים וההגבלות</string>
+    <string name="terms_accept_button">אשר והמשך</string>
+
+    <!-- Permissions -->
+    <string name="permission_location_title">גישה למיקום</string>
+    <string name="permission_location_message">האפליקציה זקוקה לגישה למיקום כדי לעקוב אחר הטיסות שלך ולתעד אותן בדיוק.</string>
+    <string name="permission_notifications_title">התראות</string>
+    <string name="permission_notifications_message">אנו זקוקים לגישה להתראות כדי להציג את סטטוס ההקלטה שלך ברקע.</string>
+    <string name="permission_storage_title">גישה לאחסון</string>
+    <string name="permission_storage_message">יש צורך בגישה לאחסון כדי לשמור את קבצי ה-KML של הטיסות שלך.</string>
+    <string name="permission_allow">אשר</string>
+    <string name="permission_refuse">סרב</string>
+
+    <!-- Flights list -->
+    <string name="flights_list_title">לוח הטיסות שלי</string>
+    <string name="flights_selected_count">נבחרו %1$d</string>
+    <string name="edit_flight_details_title">עריכת פרטי טיסה</string>
+    <string name="empty_flights_hint">אין טיסות עדיין</string>
+
+    <!-- New Flight dialog -->
+    <string name="new_flight_title">טיסה חדשה</string>
+    <string name="take_off_button">!זינוק</string>
+
+    <!-- Shared flight/airfield field labels -->
+    <string name="glider_label">דאון</string>
+    <string name="airfield_label">מנחת</string>
+    <string name="first_pilot_label">טייס ראשון</string>
+    <string name="second_pilot_label">טייס שני</string>
+
+    <!-- Airfields list -->
+    <string name="my_airfields_title">המנחתים שלי</string>
+    <string name="empty_airfields_hint">אין מנחתים עדיין</string>
+
+    <!-- Gliders list -->
+    <string name="my_gliders_title">הדאונים שלי</string>
+    <string name="empty_gliders_hint">אין דאונים עדיין</string>
+
+    <!-- Google Maps License -->
+    <string name="google_maps_license_title">רישיון Google Maps</string>
+    <string name="google_maps_license_body">אפליקציה זו משתמשת ב-Google Maps Platform, כולל Maps SDK for Android ו-Places SDK for Android, כדי להציג מפות ונתוני מיקום.\n\nהשימוש ב-Google Maps Platform כפוף לתנאי השימוש של Google Maps Platform (cloud.google.com/maps-platform/terms) ולמדיניות הפרטיות של Google (policies.google.com/privacy).\n\nנתוני המפה, התמונות ותוצאות חיפוש המיקום מסופקים על ידי Google וספקי הנתונים שלה.</string>
+
+    <!-- Backup &amp; Restore -->
+    <string name="backup_restore_title">גיבוי ושחזור</string>
+    <string name="backup_action">גיבוי</string>
+    <string name="restore_action">שחזור</string>
+    <string name="backup_share_title">שיתוף גיבוי טיסות</string>
+    <string name="backup_failed">הגיבוי נכשל</string>
+    <string name="restore_dialog_title">שחזור גיבוי</string>
+    <string name="restore_dialog_message">לשחזר טיסות, דאונים ושדות תעופה מהגיבוי הזה? הנתונים הקיימים יישמרו, ופריטים שכבר קיימים באפליקציה ידולגו.</string>
+    <string name="restore_completed">שוחזרו %1$d טיסות, %2$d דאונים ו-%3$d שדות תעופה. %4$d טיסות כבר היו קיימות.</string>
+    <string name="restore_failed">השחזור נכשל: הקובץ אינו גיבוי תקין</string>
 </resources>

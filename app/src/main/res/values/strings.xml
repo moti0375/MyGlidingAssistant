@@ -37,6 +37,7 @@
     <string name="NoGPSBody">GPS is disabled, would you like to activate it now?</string>
 
     <string name="WaitForGPS">Wait for GPS to acquire your location</string>
+    <string name="LowGpsSignal">Low GPS Signal</string>
     <string name="LocationFounded">Location has been found! You may start walking, running or driving! Have a safe trip!</string>
     <string name="Goodbye">Goodbye..</string>
 
@@ -149,5 +150,73 @@
     <string name="title_activity_gps_trip_rec_gallery">Trip Gallery</string>
     <string name="title_activity_maps">Map</string>
 
+    <!-- Onboarding -->
+    <string name="onboarding_welcome_title">Welcome to %1$s</string>
+    <string name="onboarding_welcome_description">Your companion for tracking and logging every gliding flight.</string>
+    <string name="onboarding_glider_title">Set Your Glider</string>
+    <string name="onboarding_glider_description">Add your glider\'s details so every flight is logged with the right aircraft.</string>
+    <string name="onboarding_airfield_title">Set Your Airfield</string>
+    <string name="onboarding_airfield_description">Configure your home airfield to get accurate safety zones around it.</string>
+    <string name="onboarding_track_title">Track Your Flight</string>
+    <string name="onboarding_track_description">Record your route, speed, altitude and distance live on the map.</string>
+    <string name="onboarding_log_title">Log Your Flight</string>
+    <string name="onboarding_log_description">Save every flight to your logbook and review it anytime.</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_get_started">Get Started</string>
 
+    <!-- Terms and Conditions -->
+    <string name="terms_title">Terms &amp; Conditions</string>
+    <string name="terms_body">This app uses your device\'s location to record and display your gliding flights. Flights, gliders and airfields you add are stored locally on your device.\n\nThis app depends on your device\'s GPS signal to track your flight. A low, weak, or obstructed GPS signal may cause inaccurate readings or the loss of flight data. Always verify your position and altitude by other means when GPS signal is uncertain.\n\nThe glide safety circles shown on the map are calculated using your selected glider\'s glide ratio, assuming a return to your take-off location or selected airfield with a minimum safety altitude of 1500 ft. If no glider is selected, a default glide ratio of 18:1 is used. These circles are an estimate only and do not account for wind, terrain, or other flight conditions.\n\nTo help improve app stability and accuracy, this app may collect anonymous analytics and crash reports. This does not include your location or any other personal or sensitive data.\n\nUsing this flight logger is at your own risk. The developer is not responsible for any damage to equipment or injury to persons resulting from use of this app. This app is not a substitute for looking around you during flight.\n\n%1$s is provided \"as is\", without warranty of any kind, and is not a substitute for official flight instruments or aviation charts. You are responsible for your own flight safety decisions.\n\nThe developer is continually working on improvements and new features for future releases.\n\nBy continuing, you acknowledge that you have read and agree to these terms.</string>
+    <string name="terms_checkbox_label">I\'ve read and agree to the Terms and Conditions</string>
+    <string name="terms_accept_button">Accept &amp; Continue</string>
+
+    <!-- Permissions -->
+    <string name="permission_location_title">Location Access</string>
+    <string name="permission_location_message">This app needs location access to track and record your trips accurately.</string>
+    <string name="permission_notifications_title">Notifications</string>
+    <string name="permission_notifications_message">We need notification access to show your recording status in the background.</string>
+    <string name="permission_storage_title">Storage Access</string>
+    <string name="permission_storage_message">Storage access is required to save your trip KML files.</string>
+    <string name="permission_allow">Allow</string>
+    <string name="permission_refuse">Refuse</string>
+
+    <!-- Flights list -->
+    <string name="flights_list_title">Recorded Flights</string>
+    <string name="flights_selected_count">Selected %1$d</string>
+    <string name="edit_flight_details_title">Edit flight details</string>
+    <string name="empty_flights_hint">Nothing Here</string>
+
+    <!-- New Flight dialog -->
+    <string name="new_flight_title">New Flight</string>
+    <string name="take_off_button">Take Off</string>
+
+    <!-- Shared flight/airfield field labels -->
+    <string name="glider_label">Glider</string>
+    <string name="airfield_label">Airfield</string>
+    <string name="first_pilot_label">First pilot</string>
+    <string name="second_pilot_label">Second pilot</string>
+
+    <!-- Airfields list -->
+    <string name="my_airfields_title">My Airfields</string>
+    <string name="empty_airfields_hint">No airfields added yet</string>
+
+    <!-- Gliders list -->
+    <string name="my_gliders_title">My Gliders</string>
+    <string name="empty_gliders_hint">No gliders added yet</string>
+
+    <!-- Google Maps License -->
+    <string name="google_maps_license_title">Google Maps License</string>
+    <string name="google_maps_license_body">This app uses the Google Maps Platform, including the Maps SDK for Android and Places SDK for Android, to display maps and location data.\n\nUse of Google Maps Platform is subject to the Google Maps Platform Terms of Service (cloud.google.com/maps-platform/terms) and the Google Privacy Policy (policies.google.com/privacy).\n\nMap data, imagery and location search results are provided by Google and its data providers.</string>
+
+    <!-- Backup &amp; Restore -->
+    <string name="backup_restore_title">Backup &amp; Restore</string>
+    <string name="backup_action">Backup</string>
+    <string name="restore_action">Restore</string>
+    <string name="backup_share_title">Share flights backup</string>
+    <string name="backup_failed">Backup failed</string>
+    <string name="restore_dialog_title">Restore backup</string>
+    <string name="restore_dialog_message">Restore flights, gliders and airfields from this backup? Your current data is kept, and anything that already exists in the app is skipped.</string>
+    <string name="restore_completed">Restored %1$d flights, %2$d gliders and %3$d airfields. %4$d flights already existed.</string>
+    <string name="restore_failed">Restore failed: this file is not a valid backup</string>
 </resources>

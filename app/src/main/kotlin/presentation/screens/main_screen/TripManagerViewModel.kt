@@ -9,14 +9,17 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.dunihuliapps.myglidingassistnat.data.enums.RecordingMode
-import com.dunihuliapps.myglidingassistnat.data.enums.RecordingState
-import com.dunihuliapps.myglidingassistnat.data.model.Glider
-import com.dunihuliapps.myglidingassistnat.data.repositories.flights.FlightsRepository
-import com.dunihuliapps.myglidingassistnat.data.repositories.gliders.GlidersRepository
-import com.dunihuliapps.myglidingassistnat.domain.files.kml.KmlManager
-import com.dunihuliapps.myglidingassistnat.domain.files.path_provider.PathProvider
-import com.dunihuliapps.myglidingassistnat.domain.timer.TripTimer
+import com.dunihuliapps.myglidingassistant.data.enums.RecordingMode
+import com.dunihuliapps.myglidingassistant.data.enums.RecordingState
+import com.dunihuliapps.myglidingassistant.data.model.Airfield
+import com.dunihuliapps.myglidingassistant.data.model.Glider
+import com.dunihuliapps.myglidingassistant.data.repositories.airfields.AirfieldsRepository
+import com.dunihuliapps.myglidingassistant.data.repositories.flights.FlightsRepository
+import com.dunihuliapps.myglidingassistant.data.repositories.gliders.GlidersRepository
+import com.dunihuliapps.myglidingassistant.domain.files.kml.KmlManager
+import domain.flight_computer.FlightComputer
+import com.dunihuliapps.myglidingassistant.domain.files.path_provider.PathProvider
+import com.dunihuliapps.myglidingassistant.domain.timer.TripTimer
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
 import data.model.Flight
@@ -38,15 +41,20 @@ class TripManagerViewModel @Inject constructor(
     private val pathProvider: PathProvider,
     private val flightsRepository: FlightsRepository,
     private val glidersRepository: GlidersRepository,
+    private val airfieldsRepository: AirfieldsRepository,
     private val timer: TripTimer,
     private val kmlManager: KmlManager,
-    private val sharedPreferences: SharedPreferences
+    private val sharedPreferences: SharedPreferences,
+    private val flightComputer: FlightComputer,
 ) : ViewModel(), DefaultLifecycleObserver {
     private val tripMutableStateFlow = MutableSharedFlow<FlightState>(replay = 0, extraBufferCapacity = 64)
     val flightStateFlow: SharedFlow<FlightState> = tripMutableStateFlow.asSharedFlow()
     val timerStateFlow = timer.timerStateFlow
 
     val gliders: StateFlow<List<Glider>> = glidersRepository.getAllGliders()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val airfields: StateFlow<List<Airfield>> = airfieldsRepository.getAllAirfields()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _flightDraft = MutableStateFlow(FlightDraft())
@@ -57,6 +65,8 @@ class TripManagerViewModel @Inject constructor(
     private var takeOffTime: Long = 0
     private var landingTime: Long = 0
     private var currentFlightGlider: String? = null
+    private var currentGlider: com.dunihuliapps.myglidingassistant.data.model.Glider? = null
+    private var currentAirfield: Airfield? = null
     private var currentFlightFirstPilot: String? = null
     private var currentFlightSecondPilot: String? = null
     /**
@@ -102,7 +112,7 @@ class TripManagerViewModel @Inject constructor(
             is MainScreenViewModelEvent.TakeOff -> takeOff()
             is MainScreenViewModelEvent.FinishFlight -> finishFlight()
             is MainScreenViewModelEvent.StartStopButtonClicked -> handleStartStopClicked()
-            is MainScreenViewModelEvent.StartFlight -> startFlight(event.glider, event.firstPilot, event.secondPilot)
+            is MainScreenViewModelEvent.StartFlight -> startFlight(event.glider, event.firstPilot, event.secondPilot, event.airfieldId)
         }
     }
 
@@ -130,15 +140,17 @@ class TripManagerViewModel @Inject constructor(
         }
     }
 
-    fun updateFlightDraft(glider: String?, firstPilot: String, secondPilot: String) {
-        _flightDraft.value = FlightDraft(glider, firstPilot, secondPilot)
+    fun updateFlightDraft(glider: String?, firstPilot: String, secondPilot: String, airfieldId: Long?) {
+        _flightDraft.value = FlightDraft(glider, firstPilot, secondPilot, airfieldId)
     }
 
-    private fun startFlight(glider: String?, firstPilot: String?, secondPilot: String?) {
+    private fun startFlight(glider: String?, firstPilot: String?, secondPilot: String?, airfieldId: Long?) {
         currentFlightGlider = glider
+        currentGlider = if (glider != null) gliders.value.find { it.callsign == glider } else null
+        currentAirfield = if (airfieldId != null) airfields.value.find { it.id == airfieldId } else null
         currentFlightFirstPilot = firstPilot
         currentFlightSecondPilot = secondPilot
-        _flightDraft.value = FlightDraft(glider, firstPilot ?: "", secondPilot ?: "")
+        _flightDraft.value = FlightDraft(glider, firstPilot ?: "", secondPilot ?: "", airfieldId)
         resetRoute(true)
         recordingMode = RecordingMode.NEW_TRIP
         takeOff()
@@ -183,10 +195,25 @@ class TripManagerViewModel @Inject constructor(
                 publishFlightState(FlightState.FlightUpdated(newLocation, overallDistance))
             }
         } else { // all other locations
+            val distanceFromCurrent = FloatArray(1)
+            currentLocation?.let { current ->
+                Location.distanceBetween(
+                    current.latitude, current.longitude,
+                    newLocation.latitude, newLocation.longitude,
+                    distanceFromCurrent
+                )
+            }
+            if (currentLocation != null && distanceFromCurrent[0] > MAX_DISTANCE_FILTER_METERS) {
+                Log.w(TAG, "Low GPS Signal Quality due to distance from last location: ${distanceFromCurrent[0] / 1000f} km")
+                publishFlightState(FlightState.LowGpsQuality)
+                return
+            }
+            val goodAccuracy = newLocation.accuracy < accuracy
+
             // only locations that has speed, bearing, and bigger than the
             // speed_filter and accurate will be taken! all other will be
             // ignored!
-            if ((newLocation.accuracy < accuracy)) {
+            if (goodAccuracy && newLocation.hasSpeed() && newLocation.speed > SPEED_FILTER) {
                 locations.add(markplace.toString())
                 latLngList.add(LatLng(newLocation.latitude, newLocation.longitude))
 
@@ -206,7 +233,6 @@ class TripManagerViewModel @Inject constructor(
                     )
                 }
 
-
                 this.overallDistance += portionLength[0]
                 if (maxDistance < portionLength[0]) {
                     maxDistance = portionLength[0]
@@ -221,6 +247,13 @@ class TripManagerViewModel @Inject constructor(
                     if (this.altitude > this.maxAltitude) {
                         this.maxAltitude = this.altitude
                     }
+                }
+            } else {
+                if (!goodAccuracy) {
+                    publishFlightState(FlightState.LowGpsQuality)
+                    Log.w(TAG, "Low GPS Signal Quality due to speed and accuracy")
+                } else {
+                    Log.w(TAG, "Good GPS Signal Quality but low speed, ignore location")
                 }
             }
             updateRouteStatus(newLocation)
@@ -238,6 +271,8 @@ class TripManagerViewModel @Inject constructor(
         this.startLocation = null
         this.currentLocation = null
         this.maxAltitude = 0.0
+        this.takeOffTime = 0
+        this.landingTime = 0
 
         if (resetMap) {
             publishFlightState(FlightState.Initiated)
@@ -263,20 +298,25 @@ class TripManagerViewModel @Inject constructor(
                 val timestamp = System.currentTimeMillis()
                 val mapImageFile = "${pathProvider.providerImagesFilesPath()}/trip_$timestamp.jpeg"
                 val sdf = SimpleDateFormat("dd-MM-yyyy 'at' HH:mm")
-                val date = sdf.format(Date(System.currentTimeMillis()))
+                val date = sdf.format(Date(timestamp))
                 val mapFile = kmlManager.generateKmlFromLocationList(latLngList) // creating and
                 duration = timer.getDuration() //mSec
+                landingTime = timestamp
+                takeOffTime = landingTime - duration
                 val flight = Flight(
                     kml = mapFile,
                     date = date,
                     overallDistance = overallDistance,
                     duration = duration,
+                    takeOffTime = takeOffTime,
+                    landingTime = landingTime,
                     maxDistance = maxDistance,
                     maxAlt = maxAltitude,
                     imageFileName = mapImageFile,
                     glider = currentFlightGlider,
                     firstPilot = currentFlightFirstPilot,
                     secondPilot = currentFlightSecondPilot,
+                    airfield = currentAirfield?.name,
                 )
 
                 val tripId = flightsRepository.insertFlight(flight)
@@ -336,6 +376,14 @@ class TripManagerViewModel @Inject constructor(
     private fun setCurrentLocation(location: Location) {
         currentLocation = location
         publishFlightState(FlightState.StartLocation(location))
+        val ratio = currentGlider?.ratio?.takeIf { it > 0 } ?: DEFAULT_GLIDE_RATIO
+        val circles = flightComputer.calculateSafetyCircles(ratio)
+        // Circles are anchored on the selected airfield (if any) rather than the takeoff
+        // GPS fix, since recording can start mid-flight far from where the pilot will land.
+        val circlesCenter = currentAirfield
+            ?.let { LatLng(it.latitude, it.longitude) }
+            ?: LatLng(location.latitude, location.longitude)
+        publishFlightState(FlightState.SafetyCirclesReady(circlesCenter, circles))
         if (recordingState == RecordingState.Recording) {
             if (recordingMode == RecordingMode.CONTINUE_TRIP) {
                 timer.resumeTimer()
@@ -375,7 +423,9 @@ class TripManagerViewModel @Inject constructor(
         const val ACCURACY_TOLERANCE = 0.1F
         const val DEFAULT_ACCURACY = 25.0F
         const val SPEED_FILTER: Float = 0.832f // 0.833 < 3km/h
+        const val MAX_DISTANCE_FILTER_METERS = 50_000f // 50 km
         private const val CONTINUE_TRIPS_GAP = 300
+        private const val DEFAULT_GLIDE_RATIO = 18
     }
 }
 
@@ -383,4 +433,5 @@ data class FlightDraft(
     val glider: String? = null,
     val firstPilot: String = "",
     val secondPilot: String = "",
+    val airfieldId: Long? = null,
 )

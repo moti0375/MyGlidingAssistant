@@ -4,11 +4,12 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.dunihuliapps.myglidingassistnat.data.repositories.flights.FlightsRepository
-import com.dunihuliapps.myglidingassistnat.domain.files.kml.KmlManager
-import com.dunihuliapps.myglidingassistnat.domain.files.path_provider.PathProvider
+import com.dunihuliapps.myglidingassistant.data.repositories.flights.FlightsRepository
+import com.dunihuliapps.myglidingassistant.domain.files.kml.KmlManager
+import com.dunihuliapps.myglidingassistant.domain.files.path_provider.PathProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import data.model.Flight
+import data.model.parseFlightDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -52,7 +53,7 @@ class FlightDetailsViewModel @Inject constructor(
         publishState(FlightDetailsState.Loading)
         viewModelScope.launch {
             flightsRepository.let {
-                val flight = it.findById(tripId)
+                val flight = it.findById(tripId)?.let { f -> backfillFlightTimes(f) }
                 flight?.let { f ->
                     this@FlightDetailsViewModel.flight = f
                     val locations = f.kml?.let { kmlPath ->
@@ -67,6 +68,25 @@ class FlightDetailsViewModel @Inject constructor(
         }
     }
 
+
+    /**
+     * Flights saved before take-off/landing times were stored only have [Flight.date], which was
+     * written when the flight was saved at the end. Use it as the landing time, derive take-off
+     * from the duration, and save both so the next load reads them from the database.
+     */
+    private suspend fun backfillFlightTimes(flight: Flight): Flight {
+        if (flight.takeOffTime != null || flight.landingTime != null) return flight
+        val landingTime = parseFlightDate(flight.date) ?: run {
+            Log.w(TAG, "Failed to parse legacy flight date '${flight.date}'")
+            return flight
+        }
+        val updated = flight.copy(
+            takeOffTime = landingTime - flight.duration,
+            landingTime = landingTime,
+        )
+        flightsRepository.update(updated)
+        return updated
+    }
 
     private fun handleShareImage() {
         val filePath = File("${pathProvider.providesShareImagesDir()}/${flight?.date}_map.png")

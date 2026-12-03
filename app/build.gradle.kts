@@ -7,6 +7,8 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.google.services)
+    alias(libs.plugins.firebase.crashlytics)
     kotlin("kapt") // Keep kapt for Hilt for now
 }
 
@@ -18,6 +20,12 @@ android {
     val localPropertiesFile = rootProject.file("app_local.properties")
     if (localPropertiesFile.exists()) {
         localPropertiesFile.inputStream().use { localProperties.load(it) }
+    } else {
+        logger.warn(
+            "app_local.properties not found at ${localPropertiesFile.path}. " +
+            "Copy app_local.properties.example to app_local.properties and fill in your own " +
+            "values, or the build will fail with a confusing error further down."
+        )
     }
 
     defaultConfig {
@@ -27,19 +35,47 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        manifestPlaceholders["googleMapsApiKey"] = localProperties.getProperty("GOOGLE_MAPS_API_KEY")
+        val googleMapsApiKey = localProperties.getProperty("GOOGLE_MAPS_API_KEY")
+            ?: error(
+                "GOOGLE_MAPS_API_KEY is missing from app_local.properties. " +
+                "Copy app_local.properties.example to app_local.properties and fill in your own key."
+            )
+        manifestPlaceholders["googleMapsApiKey"] = googleMapsApiKey
+        // The Places SDK needs the key at runtime (Places.initialize), unlike the Maps SDK
+        // which only reads it from the manifest meta-data.
+        buildConfigField("String", "GOOGLE_MAPS_API_KEY", "\"$googleMapsApiKey\"")
+    }
+
+    signingConfigs {
+        create("release") {
+            val storeFilePath = localProperties.getProperty("RELEASE_STORE_FILE")
+            if (storeFilePath != null) {
+                storeFile = rootProject.file(storeFilePath)
+                storePassword = localProperties.getProperty("RELEASE_STORE_PASSWORD")
+                keyAlias = localProperties.getProperty("RELEASE_KEY_ALIAS")
+                keyPassword = localProperties.getProperty("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+
+    lint {
+        // Pre-existing legacy issues (dead layouts, stale translation files) that predate
+        // this baseline and have never blocked a build before, since lintVitalRelease only
+        // runs for release builds. Tracked for cleanup separately from release signing.
+        baseline = file("lint-baseline.xml")
     }
 
     kotlinOptions {
@@ -50,6 +86,23 @@ android {
         viewBinding = true
         dataBinding = true
         compose = true
+        buildConfig = true
+    }
+}
+
+// firebase-analytics's latest play-services-measurement releases are compiled with Kotlin 2.2
+// metadata, which this project's Kotlin 2.0.21 toolchain can't read. Pin the last measurement
+// release built with compatible metadata until the project does a full Kotlin/Hilt/AGP bump.
+configurations.all {
+    resolutionStrategy {
+        force(
+            "com.google.android.gms:play-services-measurement:22.4.0",
+            "com.google.android.gms:play-services-measurement-api:22.4.0",
+            "com.google.android.gms:play-services-measurement-base:22.4.0",
+            "com.google.android.gms:play-services-measurement-impl:22.4.0",
+            "com.google.android.gms:play-services-measurement-sdk:22.4.0",
+            "com.google.android.gms:play-services-measurement-sdk-api:22.4.0",
+        )
     }
 }
 
@@ -73,6 +126,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.compose.material.icons.core)
 // In dependencies block
@@ -101,7 +155,16 @@ dependencies {
     implementation(libs.play.services.maps)
     implementation(libs.play.services.location)
 
+    // Airfield location search + picker map
+    implementation(libs.places)
+    implementation(libs.maps.compose)
+
     implementation (files("libs/jdom-2.0.6.jar"))
     implementation (files("libs/jdom-2.0.6-javadoc.jar"))
+
+    // Firebase
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.crashlytics)
+    implementation("com.google.firebase:firebase-analytics:22.4.0")
 
 }

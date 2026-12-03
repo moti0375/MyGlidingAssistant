@@ -1,7 +1,8 @@
 package presentation.screens.main_screen
 import android.location.Location
-import com.dunihuliapps.myglidingassistnat.domain.map_helper.ImageMarker
+import com.dunihuliapps.myglidingassistant.domain.map_helper.ImageMarker
 import com.google.android.gms.maps.model.LatLng
+import domain.flight_computer.SafetyCircle
 
 sealed class FlightState {
     data object Initiated : FlightState()
@@ -16,6 +17,8 @@ sealed class FlightState {
     data object StopAndSave : FlightState()
     data object ShowSaveDialog : FlightState()
     data object ShowRecordingInBackground : FlightState()
+    class SafetyCirclesReady(val center: LatLng, val circles: List<SafetyCircle>) : FlightState()
+    data object LowGpsQuality : FlightState()
 }
 
 sealed class SaveStatus(){

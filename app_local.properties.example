@@ -1,0 +1,17 @@
+# Copy this file to app_local.properties (gitignored, never committed) and fill in your
+# own values. Gradle sync and builds read app_local.properties for local secrets that must
+# never be checked into version control.
+
+# Google Maps / Places API key (required for every build).
+# Get one at https://console.cloud.google.com/google/maps-apis/credentials
+GOOGLE_MAPS_API_KEY=
+
+# Release signing (only required for assembleRelease / bundleRelease).
+# Generate a keystore with, e.g.:
+#   keytool -genkeypair -v -keystore keystore/release.keystore.jks -alias release \
+#     -keyalg RSA -keysize 2048 -validity 10000
+# keytool defaults to PKCS12 keystores, which require the store and key password to match.
+RELEASE_STORE_FILE=keystore/release.keystore.jks
+RELEASE_STORE_PASSWORD=
+RELEASE_KEY_ALIAS=release
+RELEASE_KEY_PASSWORD=

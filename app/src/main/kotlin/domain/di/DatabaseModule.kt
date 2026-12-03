@@ -1,8 +1,8 @@
-package com.dunihuliapps.myglidingassistnat.domain.di
+package com.dunihuliapps.myglidingassistant.domain.di
 
 import android.content.Context
 import androidx.room.Room
-import com.dunihuliapps.myglidingassistnat.domain.db.AppDatabase
+import com.dunihuliapps.myglidingassistant.domain.db.AppDatabase
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -22,7 +22,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             "app_database.db"
         )
-        .addMigrations(AppDatabase.MIGRATION_2_3) // Add this line for migration
+        .addMigrations(AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
         .build()
     }
 
@@ -33,4 +33,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideGliderDao(database: AppDatabase) = database.glidersDao()
+
+    @Provides
+    @Singleton
+    fun provideAirfieldsDao(database: AppDatabase) = database.airfieldsDao()
 }

@@ -4,7 +4,7 @@
     android:installLocation="preferExternal">
 
     <permission
-        android:name="com.dunihuliapps.myglidingassistnat.permission.MAPS_RECEIVE"
+        android:name="com.dunihuliapps.myglidingassistant.permission.MAPS_RECEIVE"
         android:protectionLevel="signature" />
 
     <uses-permission android:name="com.bartovapps.gpstriprec.permission.MAPS_RECEIVE" />
@@ -13,7 +13,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
@@ -22,9 +21,10 @@
 
 
     <application
-        android:name="com.dunihuliapps.myglidingassistnat.App"
+        android:name="com.dunihuliapps.myglidingassistant.App"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
         android:theme="@style/Theme.App">
         <activity
             android:name="presentation.screens.splash_screen.SplashScreenActivity"
@@ -85,7 +85,7 @@
             </intent-filter>
         </activity>
         <activity
-            android:name="presentation.screens.main_screen.MainScreen"
+            android:name="presentation.screens.MainActivity"
             android:alwaysRetainTaskState="true"
             android:exported="true"
             android:configChanges="orientation|screenSize"
@@ -94,67 +94,6 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
             </intent-filter>
-        </activity>
-        <activity
-            android:name="presentation.screens.flight_details_screen.FlightDetailsActivity"
-            android:exported="true"
-            android:screenOrientation="portrait"
-            android:theme="@style/AppTheme">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value="presentation.screens.flights_screen.FlightsListScreen" />
-        </activity>
-        <activity
-            android:name="presentation.screens.flights_screen.FlightsListScreen"
-            android:exported="true"
-            android:parentActivityName="presentation.screens.main_screen.MainScreen"
-            android:screenOrientation="portrait">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value="presentation.screens.main_screen.MainScreen" />
-        </activity>
-        <activity
-            android:name="presentation.screens.settings_screen.SettingsActivity"
-            android:icon="@drawable/ic_launcher"
-            android:label="@string/AppSettings"
-            android:exported="true"
-            android:parentActivityName="presentation.screens.main_screen.MainScreen">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value="presentation.screens.main_screen.MainScreen" />
-        </activity>
-
-        <activity android:name="presentation.screens.license_screen.GmsLicenseScreen"
-            android:parentActivityName="presentation.screens.main_screen.MainScreen"
-            android:exported="true"
-            android:screenOrientation="portrait">
-
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value="presentation.screens.main_screen.MainScreen" />
-
-        </activity>
-
-        <activity
-            android:name="presentation.screens.gliders.gliders_screen.GlidersActivity"
-            android:exported="true"
-            android:screenOrientation="portrait">
-
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value="presentation.screens.main_screen.MainScreen" />
-
-        </activity>
-
-        <activity
-            android:name="presentation.screens.gliders.edit_glider_screen.EditGliderActivity"
-            android:exported="true"
-            android:screenOrientation="portrait">
-
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value="presentation.screens.gliders.gliders_screen.GlidersActivity" />
-
         </activity>
 
         <service android:name="services.GlidingAssistanceService"

@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -34,13 +33,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,20 +54,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import com.dunihuliapps.myglidingassistant.R
+import presentation.composables.rememberLocaleTextDirection
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditGliderScreen(viewModel: EditGliderViewModel, onSaved: () -> Unit) {
+fun EditGliderScreen(viewModel: EditGliderViewModel, onSaved: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     val state by viewModel.state.collectAsState()
+    val textDirection = rememberLocaleTextDirection()
 
     val gliderImagesDir = remember {
         File(context.filesDir, "glider_images").apply { mkdirs() }
@@ -147,7 +153,19 @@ fun EditGliderScreen(viewModel: EditGliderViewModel, onSaved: () -> Unit) {
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(if (viewModel.isEditMode) "Edit Glider" else "New Glider") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        }
+    ) { paddingValues ->
+    Column(modifier = Modifier.fillMaxSize().padding(paddingValues).imePadding()) {
         // --- TOP AREA (1/3 Ratio) ---
         Box(
             modifier = Modifier
@@ -215,23 +233,27 @@ fun EditGliderScreen(viewModel: EditGliderViewModel, onSaved: () -> Unit) {
         ) {
             Text("Glider Details", style = MaterialTheme.typography.titleLarge)
 
-            OutlinedTextField(
-                value = state.type ?: "",
-                onValueChange = {
-                    viewModel.mapEventToState(EditGliderEvent.OnTypeChange(it))
-                },
-                label = { Text("Type (e.g. ASW-28)") },
-                modifier = Modifier.fillMaxWidth()
-            )
+            CompositionLocalProvider(LocalLayoutDirection provides textDirection) {
+                OutlinedTextField(
+                    value = state.type ?: "",
+                    onValueChange = {
+                        viewModel.mapEventToState(EditGliderEvent.OnTypeChange(it))
+                    },
+                    label = { Text("Type (e.g. ASW-28)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
-            OutlinedTextField(
-                value = state.callsign ?: "",
-                onValueChange = {
-                    viewModel.mapEventToState(EditGliderEvent.OnCallsignChange(it))
-                },
-                label = { Text("Callsign") },
-                modifier = Modifier.fillMaxWidth()
-            )
+            CompositionLocalProvider(LocalLayoutDirection provides textDirection) {
+                OutlinedTextField(
+                    value = state.callsign ?: "",
+                    onValueChange = {
+                        viewModel.mapEventToState(EditGliderEvent.OnCallsignChange(it))
+                    },
+                    label = { Text("Callsign") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
             // Seats Selection (1 or 2)
             Column {
@@ -279,10 +301,7 @@ fun EditGliderScreen(viewModel: EditGliderViewModel, onSaved: () -> Unit) {
             Spacer(modifier = Modifier.weight(1f))
 
             Button(
-                onClick = {
-                    viewModel.save()
-                    onSaved()
-                },
+                onClick = { viewModel.save(onSaved) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
@@ -290,5 +309,6 @@ fun EditGliderScreen(viewModel: EditGliderViewModel, onSaved: () -> Unit) {
                 Text("Save Glider")
             }
         }
+    }
     }
 }
