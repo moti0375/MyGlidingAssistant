@@ -40,12 +40,13 @@ jobs:
     timeout-minutes: 45
     env:
       DISTRIBUTE: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/'))) }}
-      # Tag builds use the tag as versionName; everything else keeps the default from build.gradle.kts.
-      VERSION_NAME: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
 
     steps:
+      # Full history + tags: versionName/versionCode come from git tags (com.gladed.androidgitversion).
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -100,22 +101,23 @@ jobs:
           mkdir -p keystore
           echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > keystore/release.keystore.jks
 
+      - name: Resolve version from git tags
+        run: |
+          ./gradlew -q :app:printVersion --console=plain | tee version.txt
+          grep -E '^version(Name|Code)=' version.txt | sed 's/^versionName=/VERSION_NAME=/; s/^versionCode=/VERSION_CODE=/' >> "$GITHUB_ENV"
+
       - name: Build debug APK
         if: env.DISTRIBUTE != 'true'
         run: ./gradlew assembleDebug --stacktrace
 
       - name: Build signed release APK
         if: env.DISTRIBUTE == 'true'
-        run: |
-          ARGS="-PversionCode=${{ github.run_number }}"
-          if [ -n "$VERSION_NAME" ]; then ARGS="$ARGS -PversionName=$VERSION_NAME"; fi
-          echo "Gradle properties: $ARGS"
-          ./gradlew assembleRelease $ARGS --stacktrace
+        run: ./gradlew assembleRelease --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.DISTRIBUTE == 'true' && 'app-release' || 'app-debug' }}-${{ github.ref_type == 'tag' && github.ref_name || github.run_number }}
+          name: ${{ env.DISTRIBUTE == 'true' && 'app-release' || 'app-debug' }}-${{ env.VERSION_NAME }}
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -136,7 +138,7 @@ jobs:
               git log -1 --pretty=%B
             fi
             echo
-            echo "${VERSION_NAME:+Version $VERSION_NAME · }Build #${{ github.run_number }} · ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}"
+            echo "Version $VERSION_NAME ($VERSION_CODE) · ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}"
           } > release-notes.txt
           cat release-notes.txt
 
