@@ -34,7 +34,8 @@ android {
         targetSdk = 35
         // CI passes -PversionCode=<run number> so every distributed build installs as an update.
         versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
-        versionName = "1.0"
+        // Tag builds pass -PversionName=<tag>, e.g. 1.2.0-rc-1.
+        versionName = (project.findProperty("versionName") as String?) ?: "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val googleMapsApiKey = localProperties.getProperty("GOOGLE_MAPS_API_KEY")
             ?: error(

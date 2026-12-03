@@ -1,17 +1,24 @@
 name: Android CI/CD
 
 # PRs and pushes to develop: build only (catches broken builds early).
-# Pushes to master: build a signed release APK and send it to Firebase App Distribution.
-# Manual run (Actions tab → Run workflow): build + distribute from any branch, with custom notes.
+# Pushes to master: signed release APK → Firebase App Distribution.
+# Tags x.x.x-canary-x / x.x.x-rc-x (e.g. 1.2.0-rc-1): signed release APK named after the tag → Firebase.
+# Manual run (Actions tab → Run workflow): build + distribute from any branch.
+#
+# Testers come from app/testers.txt (plus the optional FIREBASE_TESTERS secret and tester groups).
+# Release notes come from app/release-notes.txt (the manual-run input overrides it).
 on:
   pull_request:
     branches: [develop, master]
   push:
     branches: [develop, master]
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+-canary-[0-9]+"
+      - "[0-9]+.[0-9]+.[0-9]+-rc-[0-9]+"
   workflow_dispatch:
     inputs:
       release_notes:
-        description: Release notes shown to testers (defaults to the last commit message)
+        description: Release notes shown to testers (overrides app/release-notes.txt)
         required: false
         type: string
       groups:
@@ -28,11 +35,13 @@ permissions:
 
 jobs:
   build:
-    name: Build${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/master')) && ' & distribute' || '' }}
+    name: Build${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')))) && ' & distribute' || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      DISTRIBUTE: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/master') }}
+      DISTRIBUTE: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/'))) }}
+      # Tag builds use the tag as versionName; everything else keeps the default from build.gradle.kts.
+      VERSION_NAME: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
 
     steps:
       - name: Checkout
@@ -97,12 +106,16 @@ jobs:
 
       - name: Build signed release APK
         if: env.DISTRIBUTE == 'true'
-        run: ./gradlew assembleRelease -PversionCode=${{ github.run_number }} --stacktrace
+        run: |
+          ARGS="-PversionCode=${{ github.run_number }}"
+          if [ -n "$VERSION_NAME" ]; then ARGS="$ARGS -PversionName=$VERSION_NAME"; fi
+          echo "Gradle properties: $ARGS"
+          ./gradlew assembleRelease $ARGS --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.DISTRIBUTE == 'true' && 'app-release' || 'app-debug' }}-${{ github.run_number }}
+          name: ${{ env.DISTRIBUTE == 'true' && 'app-release' || 'app-debug' }}-${{ github.ref_type == 'tag' && github.ref_name || github.run_number }}
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -117,13 +130,26 @@ jobs:
           {
             if [ -n "$INPUT_NOTES" ]; then
               echo "$INPUT_NOTES"
+            elif [ -s app/release-notes.txt ]; then
+              cat app/release-notes.txt
             else
               git log -1 --pretty=%B
             fi
             echo
-            echo "Build #${{ github.run_number }} · ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}"
+            echo "${VERSION_NAME:+Version $VERSION_NAME · }Build #${{ github.run_number }} · ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}"
           } > release-notes.txt
           cat release-notes.txt
+
+      - name: Prepare testers list
+        if: env.DISTRIBUTE == 'true'
+        env:
+          EXTRA_TESTERS: ${{ secrets.FIREBASE_TESTERS }}
+        run: |
+          {
+            [ -f app/testers.txt ] && cat app/testers.txt
+            echo "$EXTRA_TESTERS" | tr ', ' '\n\n'
+          } | sed -e 's/#.*//' -e 's/[[:space:]]//g' | grep -v '^$' | sort -u > testers.txt || true
+          echo "$(wc -l < testers.txt) tester(s)"
 
       - name: Authenticate to Google Cloud
         if: env.DISTRIBUTE == 'true'
@@ -141,11 +167,14 @@ jobs:
         if: env.DISTRIBUTE == 'true'
         env:
           FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
-          GROUPS: ${{ inputs.groups || vars.FIREBASE_TESTER_GROUPS || 'testers' }}
+          GROUPS: ${{ inputs.groups || vars.FIREBASE_TESTER_GROUPS }}
         run: |
           APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
-          echo "Uploading $APK to groups: $GROUPS"
-          npx --yes firebase-tools@latest appdistribution:distribute "$APK" \
-            --app "$FIREBASE_APP_ID" \
-            --groups "$GROUPS" \
-            --release-notes-file release-notes.txt
+          ARGS=(--app "$FIREBASE_APP_ID" --release-notes-file release-notes.txt)
+          if [ -s testers.txt ]; then ARGS+=(--testers-file testers.txt); fi
+          if [ -n "$GROUPS" ]; then ARGS+=(--groups "$GROUPS"); fi
+          if [ ! -s testers.txt ] && [ -z "$GROUPS" ]; then
+            echo "::warning::No testers or groups configured; the build is uploaded but nobody is invited."
+          fi
+          echo "Uploading $APK (groups: ${GROUPS:-none})"
+          npx --yes firebase-tools@latest appdistribution:distribute "$APK" "${ARGS[@]}"

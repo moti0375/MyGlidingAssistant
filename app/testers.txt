@@ -1,0 +1,5 @@
+# Firebase App Distribution testers: one email per line.
+# Lines starting with # and blank lines are ignored.
+# Note: this repository is public, so these addresses are visible to anyone.
+# For private addresses, use the FIREBASE_TESTERS repository secret instead.
+moti0375@gmail.com
