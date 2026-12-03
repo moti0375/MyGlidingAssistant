@@ -32,7 +32,8 @@ android {
         applicationId = "com.dunihuliapps.myglidingassistant"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
+        // CI passes -PversionCode=<run number> so every distributed build installs as an update.
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val googleMapsApiKey = localProperties.getProperty("GOOGLE_MAPS_API_KEY")
