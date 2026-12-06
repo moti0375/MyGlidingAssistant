@@ -9,7 +9,42 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.services)
     alias(libs.plugins.firebase.crashlytics)
+    alias(libs.plugins.android.git.version)
     kotlin("kapt") // Keep kapt for Hilt for now
+}
+
+// Versions come from git tags: x.y.z, x.y.z-canary-n or x.y.z-rc-n (e.g. 1.2.0-rc-1).
+androidGitVersion {
+    tagPattern = "^[0-9]+\\.[0-9]+\\.[0-9]+(-(canary|rc)-[0-9]+)?$"
+    // Base code from the tag numbers: major (0-9), minor (0-99), patch (0-99) → 1.2.0 = 10200.
+    codeFormat = "MNNPP"
+}
+
+val appVersionName: String = androidGitVersion.name()
+
+// The plugin ignores the -canary-n / -rc-n suffix, so every pre-release of 1.2.0 would share
+// one code. Append a stage digit (canary 1, rc 2, final 9) and the pre-release number (00-99),
+// so each tag installs as an update: 1.2.0-canary-3 = 10200103, 1.2.0-rc-1 = 10200201,
+// 1.2.0 = 10200900.
+val appVersionCode: Int = run {
+    val pre = Regex("""^\d+\.\d+\.\d+-(canary|rc)-(\d+)""").find(appVersionName)
+    val stage = when (pre?.groupValues?.get(1)) {
+        "canary" -> 1
+        "rc" -> 2
+        else -> 9
+    }
+    val number = pre?.groupValues?.get(2)?.toInt()?.coerceAtMost(99) ?: 0
+    val base = androidGitVersion.code()
+    if (base == 0) 1 else base * 1000 + stage * 100 + number
+}
+
+tasks.register("printVersion") {
+    group = "versioning"
+    description = "Prints the versionName and versionCode derived from git tags."
+    doLast {
+        println("versionName=$appVersionName")
+        println("versionCode=$appVersionCode")
+    }
 }
 
 android {
@@ -32,8 +67,8 @@ android {
         applicationId = "com.dunihuliapps.myglidingassistant"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val googleMapsApiKey = localProperties.getProperty("GOOGLE_MAPS_API_KEY")
             ?: error(
