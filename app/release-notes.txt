@@ -1,0 +1,5 @@
+What's new in this build:
+- Backup and restore of your flight log
+- Flights are now sorted by flight time
+
+Please report anything that looks wrong with recorded flights, take-off/landing times or GPS tracks.
